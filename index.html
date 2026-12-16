@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>School Outreach Tracker</title>
+  <style>
+    :root {
+      --navy: #202447;
+      --orange: #fd6402;
+      --ink: #202437;
+      --muted: #70778b;
+      --line: #e6e8ef;
+      --bg: #f5f6fa;
+      --white: #fff
+    }
+
+    * {
+      box-sizing: border-box
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 15px/1.5 Inter, Segoe UI, Arial, sans-serif
+    }
+
+    header {
+      background: var(--navy);
+      color: white;
+      padding: 26px max(22px, calc((100% - 1180px)/2));
+    }
+
+    header .eyebrow {
+      color: #ffb18a;
+      text-transform: uppercase;
+      letter-spacing: .12em;
+      font-size: 11px;
+      font-weight: 700
+    }
+
+    header h1 {
+      margin: 4px 0;
+      font-size: 27px
+    }
+
+    header p {
+      margin: 0;
+      color: #d9dbea
+    }
+
+    main {
+      max-width: 1180px;
+      margin: 26px auto;
+      padding: 0 20px 50px
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 20px
+    }
+
+    .stat,
+    .panel {
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      box-shadow: 0 3px 14px #20244708
+    }
+
+    .stat {
+      padding: 16px 18px
+    }
+
+    .stat span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600
+    }
+
+    .stat strong {
+      display: block;
+      font-size: 25px;
+      margin-top: 3px;
+      color: var(--navy)
+    }
+
+    .panel {
+      padding: 22px;
+      margin-bottom: 20px
+    }
+
+    .panel h2 {
+      font-size: 18px;
+      margin: 0 0 16px;
+      color: var(--navy)
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px
+    }
+
+    .field.full {
+      grid-column: 1/-1
+    }
+
+    label {
+      font-size: 12px;
+      font-weight: 700;
+      color: #4c5266
+    }
+
+    input,
+    select,
+    textarea {
+      width: 100%;
+      border: 1px solid #d9dce6;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font: inherit;
+      color: var(--ink);
+      background: #fff;
+      outline: none
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      border-color: var(--orange);
+      box-shadow: 0 0 0 3px #fd64021c
+    }
+
+    textarea {
+      min-height: 125px;
+      resize: vertical
+    }
+
+    .actions {
+      display: flex;
+      gap: 9px;
+      flex-wrap: wrap;
+      margin-top: 16px
+    }
+
+    button {
+      border: 0;
+      border-radius: 8px;
+      padding: 10px 15px;
+      font: 600 13px inherit;
+      cursor: pointer
+    }
+
+    .primary {
+      background: var(--orange);
+      color: #fff
+    }
+
+    .secondary {
+      background: var(--navy);
+      color: #fff
+    }
+
+    .light {
+      background: #eef0f6;
+      color: var(--navy)
+    }
+
+    .danger {
+      background: #fff0ed;
+      color: #b93820
+    }
+
+    button:hover {
+      filter: brightness(.97)
+    }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px
+    }
+
+    .toolbar h2 {
+      margin: 0
+    }
+
+    .filters {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap
+    }
+
+    .filters input {
+      width: 230px
+    }
+
+    .filters select {
+      width: 170px
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 10px
+    }
+
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      min-width: 850px;
+      background: #fff
+    }
+
+    th,
+    td {
+      text-align: left;
+      padding: 12px 13px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top
+    }
+
+    th {
+      background: #f8f9fc;
+      color: #62697d;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .05em
+    }
+
+    td {
+      font-size: 13px
+    }
+
+    tbody tr:last-child td {
+      border-bottom: 0
+    }
+
+    .school {
+      font-weight: 700;
+      color: var(--navy)
+    }
+
+    .sub {
+      color: var(--muted);
+      font-size: 12px
+    }
+
+    .pill {
+      display: inline-block;
+      border-radius: 30px;
+      padding: 4px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      background: #eef0f6;
+      color: #4e5570
+    }
+
+    .pill.sent {
+      background: #e7f6ed;
+      color: #187343
+    }
+
+    .pill.pending {
+      background: #fff3df;
+      color: #946000
+    }
+
+    .pill.responded {
+      background: #e8f0ff;
+      color: #2856a6
+    }
+
+    .pill.follow {
+      background: #f2eaff;
+      color: #7041a5
+    }
+
+    .pill.closed {
+      background: #edf0f2;
+      color: #56606c
+    }
+
+    .row-actions {
+      display: flex;
+      gap: 6px
+    }
+
+    .row-actions button {
+      padding: 6px 9px;
+      font-size: 11px
+    }
+
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 30px
+    }
+
+    .note-preview {
+      max-width: 260px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      color: #5c6274
+    }
+
+    .footer-note {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 12px
+    }
+
+    .connection-panel {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: start;
+      gap: 12px;
+      margin-bottom: 20px
+    }
+
+    .connection-panel h2 {
+      margin-bottom: 4px
+    }
+
+    .connection-panel p,
+    .connection-help {
+      color: var(--muted);
+      font-size: 12px;
+      margin: 0
+    }
+
+    .connection-controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end
+    }
+
+    .connection-settings {
+      grid-column: 1/-1;
+      border-top: 1px solid var(--line);
+      padding-top: 14px
+    }
+
+    .connection-settings summary {
+      color: var(--navy);
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 700
+    }
+
+    .connection-settings .form-grid {
+      margin-top: 14px
+    }
+
+    .connection-settings textarea {
+      min-height: 110px;
+      font: 12px/1.5 Consolas, monospace
+    }
+
+    .connection-status {
+      font-weight: 700
+    }
+
+    .connection-status.error {
+      color: #b93820
+    }
+
+    @media(max-width:700px) {
+      .connection-panel {
+        grid-template-columns: 1fr
+      }
+
+      .connection-controls {
+        justify-content: flex-start
+      }
+    }
+
+    @media(max-width:700px) {
+      .stats {
+        grid-template-columns: repeat(2, 1fr)
+      }
+
+      .form-grid {
+        grid-template-columns: 1fr
+      }
+
+      .field.full {
+        grid-column: auto
+      }
+
+      header h1 {
+        font-size: 23px
+      }
+
+      .panel {
+        padding: 16px
+      }
+
+      .filters {
+        width: 100%
+      }
+
+      .filters input,
+      .filters select {
+        width: 100%
+      }
+    }
+
+    @media print {
+      body {
+        background: #fff
+      }
+
+      header,
+      .stats,
+      .add-toolbar,
+      .modal-backdrop,
+      .toolbar .filters,
+      .toolbar .actions,
+      .row-actions,
+      .footer-note {
+        display: none !important
+      }
+
+      main {
+        max-width: none;
+        margin: 0;
+        padding: 0
+      }
+
+      .panel {
+        border: 0;
+        box-shadow: none;
+        padding: 0
+      }
+
+      .table-wrap {
+        overflow: visible;
+        border: 0
+      }
+
+      table {
+        min-width: 0;
+        font-size: 10px
+      }
+
+      th,
+      td {
+        padding: 6px;
+        border: 1px solid #ddd
+      }
+
+      .note-preview {
+        max-width: none
+      }
+    }
+
+    .add-toolbar {
+      display: flex;
+      justify-content: flex-end;
+      margin: 0 0 16px
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(20, 25, 48, .58);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 1000
+    }
+
+    .modal-backdrop.open {
+      display: flex
+    }
+
+    .modal {
+      background: #fff;
+      width: min(760px, 100%);
+      max-height: 90vh;
+      overflow: auto;
+      border-radius: 15px;
+      padding: 22px;
+      box-shadow: 0 20px 70px #11182755
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px
+    }
+
+    .modal-head h2 {
+      margin: 0;
+      color: var(--navy);
+      font-size: 19px
+    }
+
+    .modal-close {
+      background: #eef0f6;
+      color: var(--navy);
+      font-size: 20px;
+      line-height: 1;
+      padding: 7px 11px
+    }
+
+    @media(max-width:700px) {
+      .modal-backdrop {
+        padding: 10px
+      }
+
+      .modal {
+        padding: 16px;
+        max-height: 94vh
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <div class="eyebrow">Clasen Business Solutions • Outreach</div>
+    <h1>School Outreach Tracker</h1>
+    <p>Keep school contacts, outreach notes, and email follow-up statuses in one place.</p>
+  </header>
+  <p id="authLoading" class="auth-loading" role="status">Checking Firebase sign-in…</p>
+  <main id="appContent" hidden>
+    <section class="panel connection-panel" aria-label="Firebase connection">
+      <div>
+        <h2>Online Database</h2>
+        <p id="connectionStatus" class="connection-status" role="status">Connecting to Firebase…</p>
+        <p>Your school contacts sync with this Firebase account. A local copy is kept as a backup.</p>
+      </div>
+      <div class="connection-controls">
+        <button class="light" type="button" id="logoutButton" hidden>Sign out</button>
+      </div>
+    </section>
+
+    <section class="stats" aria-label="Outreach summary">
+      <div class="stat"><span>Total Schools</span><strong id="totalCount">0</strong></div>
+      <div class="stat"><span>Pending</span><strong id="pendingCount">0</strong></div>
+      <div class="stat"><span>Emails Sent</span><strong id="sentCount">0</strong></div>
+      <div class="stat"><span>Responded</span><strong id="respondedCount">0</strong></div>
+    </section>
+
+    <div class="add-toolbar">
+      <button class="primary" type="button" id="openModal"><strong>＋</strong> Add School</button>
+    </div>
+
+    <div class="modal-backdrop" id="schoolModal" role="dialog" aria-modal="true" aria-labelledby="formHeading">
+      <section class="modal">
+        <div class="modal-head">
+          <h2 id="formHeading">Add School Contact</h2>
+          <button class="modal-close" type="button" id="closeModal" aria-label="Close">×</button>
+        </div>
+        <form id="schoolForm">
+          <div class="form-grid">
+            <div class="field"><label for="school">School Name *</label><input id="school" required
+                placeholder="e.g. University of Example"></div>
+            <div class="field"><label for="contact">Contact Person</label><input id="contact"
+                placeholder="Full name / position"></div>
+            <div class="field"><label for="email">Email Address</label><input id="email" type="email"
+                placeholder="name@school.edu.ph"></div>
+            <div class="field"><label for="phone">Contact Number</label><input id="phone" type="tel"
+                placeholder="+63 9XX XXX XXXX"></div>
+            <div class="field"><label for="status">Outreach Status</label>
+              <select id="status">
+                <option>Pending</option>
+                <option>Email Sent</option>
+                <option>Follow-up Needed</option>
+                <option>Responded</option>
+                <option>Meeting Scheduled</option>
+                <option>Not Interested</option>
+                <option>Completed</option>
+              </select>
+            </div>
+            <div class="field"><label for="date">Last Contact Date</label><input id="date" type="date"></div>
+            <div class="field"><label for="responsible">Responsible Person</label>
+              <select id="responsible">
+                <option value="">Select responsible person</option>
+                <option>John Lloyd Berdin</option>
+                <option>Maryneth Sumalinog</option>
+                <option>Cleofel Maranon</option>
+              </select>
+            </div>
+            <div class="field full"><label for="notes">Additional Information / Notes</label>
+              <textarea id="notes"
+                placeholder="Paste or type long information here: school background, requirements, conversation notes, next steps, follow-up details, etc."></textarea>
+            </div>
+          </div>
+          <div class="actions">
+            <button class="primary" type="submit" id="saveButton">Save School</button>
+            <button class="light" type="button" id="clearButton">Clear Form</button>
+            <button class="light" type="button" id="cancelModal">Cancel</button>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <section class="panel">
+      <div class="toolbar">
+        <h2>School Contact List</h2>
+        <div class="filters">
+          <input id="search" type="search" placeholder="Search school, contact, email, responsible person...">
+          <select id="filterStatus">
+            <option value="">All statuses</option>
+            <option>Pending</option>
+            <option>Email Sent</option>
+            <option>Follow-up Needed</option>
+            <option>Responded</option>
+            <option>Meeting Scheduled</option>
+            <option>Not Interested</option>
+            <option>Completed</option>
+          </select>
+        </div>
+      </div>
+      <div class="actions" style="margin:0 0 14px">
+        <button class="secondary" type="button" id="csvButton">Export CSV</button>
+        <button class="secondary" type="button" id="pdfButton">Export PDF</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>School / Contact</th>
+              <th>Email / Number</th>
+              <th>Status</th>
+              <th>Responsible Person</th>
+              <th>Last Contact</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="schoolRows"></tbody>
+        </table>
+        <div class="empty" id="emptyState">No school contacts yet. Add your first school using the form above.</div>
+      </div>
+      <p class="footer-note">Entries are saved in this browser. Connect with the same Firebase account on each device to sync online. Export a CSV backup regularly.</p>
+    </section>
+  </main>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script type="module">
+    const STORAGE_KEY = "schoolOutreachTracker_v1";
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyD1FVjJgPYW9xSuX1k2BEQ8fSQlf_7i7ec",
+      authDomain: "acs-leads-78116.firebaseapp.com",
+      projectId: "acs-leads-78116",
+      storageBucket: "acs-leads-78116.firebasestorage.app",
+      messagingSenderId: "834891276513",
+      appId: "1:834891276513:web:3af738b4af3fc0e4f0d7a0",
+      measurementId: "G-2MSL0WJZLD"
+    };
+    let schools = loadSchools();
+    let editingId = null;
+    let db = null, auth = null, activeUser = null, unsubscribeSchools = null;
+    let isInitialCloudSnapshot = true;
+    let firebaseSdk = null;
+    const $ = id => document.getElementById(id);
+    const fields = ["school", "contact", "email", "phone", "status", "date", "responsible", "notes"];
+
+    function loadSchools() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [] } catch { return [] } }
+    function saveLocalSchools() { localStorage.setItem(STORAGE_KEY, JSON.stringify(schools)) }
+    function persist(deletedId = null) {
+      saveLocalSchools();
+      render();
+      if (db && activeUser) syncSchoolsToCloud(deletedId);
+    }
+    function setConnectionStatus(message, isError = false) {
+      $("connectionStatus").textContent = message;
+      $("connectionStatus").classList.toggle("error", isError);
+    }
+    async function loadFirebaseSdk() {
+      if (firebaseSdk) return;
+      const [appSdk, authSdk, firestoreSdk] = await Promise.all([
+        import("https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js"),
+        import("https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js"),
+        import("https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js")
+      ]);
+      firebaseSdk = { ...appSdk, ...authSdk, ...firestoreSdk };
+    }
+    function getCloudCollection() {
+      return firebaseSdk.collection(db, "users", activeUser.uid, "schools");
+    }
+    function connectionLabel() {
+      return `Connected as ${activeUser.email || "Firebase user"}`;
+    }
+    async function syncSchoolsToCloud(deletedId = null) {
+      try {
+        if (deletedId) await firebaseSdk.deleteDoc(firebaseSdk.doc(getCloudCollection(), deletedId));
+        await Promise.all(schools.map(school => firebaseSdk.setDoc(firebaseSdk.doc(getCloudCollection(), school.id), school)));
+        setConnectionStatus(`${connectionLabel()} · Changes synced`);
+      } catch (error) {
+        setConnectionStatus(`Cloud sync failed: ${error.message}`, true);
+      }
+    }
+    function subscribeToSchools(user) {
+      activeUser = user;
+      db = firebaseSdk.getFirestore(firebaseSdk.getApp());
+      $("authLoading").hidden = true;
+      $("appContent").hidden = false;
+      $("logoutButton").hidden = false;
+      render();
+      setConnectionStatus(`${connectionLabel()} · Syncing`);
+      isInitialCloudSnapshot = true;
+      if (unsubscribeSchools) unsubscribeSchools();
+      unsubscribeSchools = firebaseSdk.onSnapshot(getCloudCollection(), async snapshot => {
+        const remoteSchools = snapshot.docs.map(record => ({ ...record.data(), id: record.id }));
+        if (isInitialCloudSnapshot) {
+          const remoteIds = new Set(remoteSchools.map(school => school.id));
+          const localOnlySchools = schools.filter(school => !remoteIds.has(school.id));
+          schools = [...remoteSchools, ...localOnlySchools];
+          saveLocalSchools();
+          render();
+          isInitialCloudSnapshot = false;
+          if (localOnlySchools.length) await syncSchoolsToCloud();
+          else setConnectionStatus(`${connectionLabel()} · Changes sync automatically`);
+          return;
+        }
+        schools = remoteSchools;
+        saveLocalSchools();
+        render();
+        setConnectionStatus(`${connectionLabel()} · Changes sync automatically`);
+      }, error => setConnectionStatus(`Cloud sync failed: ${error.message}`, true));
+    }
+    async function initializeTracker() {
+      try {
+        await loadFirebaseSdk();
+        const app = firebaseSdk.getApps().length ? firebaseSdk.getApp() : firebaseSdk.initializeApp(FIREBASE_CONFIG);
+        auth = firebaseSdk.getAuth(app);
+        firebaseSdk.onAuthStateChanged(auth, user => {
+          if (!user) {
+            window.location.replace("login.html");
+            return;
+          }
+          subscribeToSchools(user);
+        }, error => {
+          $("authLoading").textContent = `Could not verify sign-in: ${error.message}`;
+        });
+      } catch (error) {
+        $("authLoading").textContent = `Could not connect to Firebase: ${error.message}`;
+      }
+    }
+    function escapeHtml(value = "") { return String(value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])) }
+    function statusClass(status) { if (status === "Email Sent") return "sent"; if (status === "Pending") return "pending"; if (status === "Responded" || status === "Meeting Scheduled") return "responded"; if (status === "Follow-up Needed") return "follow"; return "closed" }
+    function visibleSchools() { const q = $("search").value.toLowerCase().trim(), s = $("filterStatus").value; return schools.filter(x => (!s || x.status === s) && (!q || [x.school, x.contact, x.email, x.phone, x.responsible, x.notes].join(" ").toLowerCase().includes(q))) }
+    function render() {
+      $("totalCount").textContent = schools.length;
+      $("pendingCount").textContent = schools.filter(x => x.status === "Pending").length;
+      $("sentCount").textContent = schools.filter(x => x.status === "Email Sent").length;
+      $("respondedCount").textContent = schools.filter(x => x.status === "Responded").length;
+      const list = visibleSchools(); $("emptyState").style.display = list.length ? "none" : "block";
+      $("schoolRows").innerHTML = list.map(x => `<tr>
+    <td><div class="school">${escapeHtml(x.school)}</div><div class="sub">${escapeHtml(x.contact || "No contact person")}</div></td>
+    <td>${escapeHtml(x.email)}<div class="sub">${escapeHtml(x.phone)}</div></td>
+    <td><span class="pill ${statusClass(x.status)}">${escapeHtml(x.status)}</span></td>
+    <td>${escapeHtml(x.responsible || "—")}</td>
+    <td>${escapeHtml(x.date || "—")}</td>
+    <td><div class="row-actions"><button class="light" onclick="editSchool('${x.id}')">Edit</button><button class="danger" onclick="deleteSchool('${x.id}')">Delete</button></div></td>
+  </tr>`).join("");
+    }
+    function openModal() { $("schoolModal").classList.add("open"); document.body.style.overflow = "hidden"; }
+    function closeModal() { $("schoolModal").classList.remove("open"); document.body.style.overflow = ""; }
+    function resetForm() { editingId = null; $("schoolForm").reset(); $("formHeading").textContent = "Add School Contact"; $("saveButton").textContent = "Save School" }
+    $("openModal").addEventListener("click", () => { resetForm(); openModal(); });
+    $("logoutButton").addEventListener("click", async () => {
+      try {
+        if (unsubscribeSchools) unsubscribeSchools();
+        await firebaseSdk.signOut(auth);
+      } catch (error) {
+        setConnectionStatus(`Could not sign out: ${error.message}`, true);
+      }
+    });
+    $("closeModal").addEventListener("click", closeModal);
+    $("cancelModal").addEventListener("click", closeModal);
+    $("schoolModal").addEventListener("click", e => { if (e.target === $("schoolModal")) closeModal(); });
+    document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
+    $("schoolForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const item = Object.fromEntries(fields.map(k => [k, $(k).value.trim()]));
+      if (editingId) { schools = schools.map(x => x.id === editingId ? { ...x, ...item } : x) }
+      else { schools.unshift({ id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()), ...item, createdAt: new Date().toISOString() }) }
+      persist(); resetForm(); closeModal();
+    });
+    $("clearButton").addEventListener("click", resetForm);
+    window.editSchool = id => { const x = schools.find(v => v.id === id); if (!x) return; editingId = id; fields.forEach(k => $(k).value = x[k] || ""); $("formHeading").textContent = "Edit School Contact"; $("saveButton").textContent = "Update School"; openModal(); $("school").focus() };
+    window.deleteSchool = id => { const x = schools.find(v => v.id === id); if (x && confirm(`Delete ${x.school}? This cannot be undone.`)) { schools = schools.filter(v => v.id !== id); persist(id); if (editingId === id) resetForm() } };
+    $("search").addEventListener("input", render); $("filterStatus").addEventListener("change", render);
+    function csvCell(v) { return '"' + String(v ?? "").replace(/"/g, '""') + '"' }
+    $("csvButton").addEventListener("click", () => {
+      const headers = ["School Name", "Contact Person", "Email", "Contact Number", "Status", "Last Contact Date", "Responsible Person", "Additional Information"];
+      const rows = visibleSchools().map(x => [x.school, x.contact, x.email, x.phone, x.status, x.date, x.responsible, x.notes]);
+      const csv = "\uFEFF" + [headers, ...rows].map(r => r.map(csvCell).join(",")).join("\r\n");
+      downloadBlob(csv, "school-outreach-contacts.csv", "text/csv;charset=utf-8;");
+    });
+    function downloadBlob(content, name, type) { const blob = new Blob([content], { type }); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url) }
+    $("pdfButton").addEventListener("click", () => {
+      const list = visibleSchools();
+      if (!list.length) { alert("There are no school records to export."); return }
+      if (!window.jspdf) { alert("The PDF library could not load. Use your browser's Print option and choose Save as PDF."); window.print(); return }
+      const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: "mm", format: "a4" });
+      const left = 14, width = 182; let y = 17;
+      doc.setFont("helvetica", "bold"); doc.setFontSize(16); doc.text("School Outreach Tracker", left, y); y += 8;
+      doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.text("Exported: " + new Date().toLocaleString(), left, y); y += 8;
+      list.forEach((x, i) => {
+        const lines = [
+          `School: ${x.school || ""}`,
+          `Contact: ${x.contact || "—"} | Email: ${x.email || "—"} | Number: ${x.phone || "—"}`,
+          `Status: ${x.status || "—"} | Last Contact: ${x.date || "—"}`,
+          `Responsible Person: ${x.responsible || "—"}`,
+          `Additional Information: ${x.notes || "—"}`
+        ];
+        const wrapped = lines.flatMap((line, j) => doc.splitTextToSize(line, width).map(t => ({ text: t, bold: j === 0 })));
+        const blockHeight = wrapped.length * 4.5 + 5;
+        if (y + blockHeight > 280) { doc.addPage(); y = 17 }
+        wrapped.forEach(line => { doc.setFont("helvetica", line.bold ? "bold" : "normal"); doc.setFontSize(9); doc.text(line.text, left, y); y += 4.5 });
+        y += 5; doc.setDrawColor(220); doc.line(left, y - 2, left + width, y - 2);
+      });
+      doc.save("school-outreach-contacts.pdf");
+    });
+    initializeTracker();
+  </script>
+</body>
+
+</html>

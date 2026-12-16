@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign in · School Outreach Tracker</title>
+  <style>
+    :root {
+      --navy: #202447;
+      --orange: #fd6402;
+      --ink: #202437;
+      --muted: #70778b;
+      --line: #e6e8ef;
+      --bg: #f5f6fa
+    }
+
+    * {
+      box-sizing: border-box
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      padding: 24px;
+      display: grid;
+      place-items: center;
+      background: var(--bg);
+      color: var(--ink);
+      font: 15px/1.5 Inter, Segoe UI, Arial, sans-serif
+    }
+
+    .login-card {
+      width: min(440px, 100%);
+      padding: 28px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #fff;
+      box-shadow: 0 3px 14px #20244708
+    }
+
+    .eyebrow {
+      color: var(--orange);
+      text-transform: uppercase;
+      letter-spacing: .12em;
+      font-size: 11px;
+      font-weight: 700
+    }
+
+    h1 {
+      margin: 5px 0;
+      color: var(--navy);
+      font-size: 23px
+    }
+
+    .intro {
+      margin: 0 0 22px;
+      color: var(--muted)
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 14px
+    }
+
+    label {
+      color: #4c5266;
+      font-size: 12px;
+      font-weight: 700
+    }
+
+    input {
+      width: 100%;
+      border: 1px solid #d9dce6;
+      border-radius: 8px;
+      padding: 10px 12px;
+      color: var(--ink);
+      font: inherit
+    }
+
+    input:focus {
+      border-color: var(--orange);
+      outline: 2px solid #fd64021c
+    }
+
+    button {
+      width: 100%;
+      border: 0;
+      border-radius: 8px;
+      padding: 11px 15px;
+      background: var(--orange);
+      color: #fff;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer
+    }
+
+    button:disabled {
+      cursor: wait;
+      opacity: .7
+    }
+
+    #loginStatus {
+      min-height: 1.5em;
+      margin: 12px 0 0;
+      color: var(--muted);
+      font-size: 13px
+    }
+
+    #loginStatus.error {
+      color: #b93820
+    }
+  </style>
+</head>
+
+<body>
+  <main class="login-card">
+    <div class="eyebrow">Clasen Business Solutions</div>
+    <h1>School Outreach Tracker</h1>
+    <p class="intro">Sign in with your Firebase account to continue.</p>
+    <form id="loginForm">
+      <div class="field">
+        <label for="email">Email</label>
+        <input id="email" type="email" autocomplete="username" required>
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password" required>
+      </div>
+      <button id="loginButton" type="submit">Sign in</button>
+      <p id="loginStatus" role="status" aria-live="polite"></p>
+    </form>
+  </main>
+  <script type="module">
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyD1FVjJgPYW9xSuX1k2BEQ8fSQlf_7i7ec",
+      authDomain: "acs-leads-78116.firebaseapp.com",
+      projectId: "acs-leads-78116",
+      storageBucket: "acs-leads-78116.firebasestorage.app",
+      messagingSenderId: "834891276513",
+      appId: "1:834891276513:web:3af738b4af3fc0e4f0d7a0",
+      measurementId: "G-2MSL0WJZLD"
+    };
+    const $ = id => document.getElementById(id);
+    let auth, authSdk;
+
+    function setStatus(message, isError = false) {
+      $("loginStatus").textContent = message;
+      $("loginStatus").classList.toggle("error", isError);
+    }
+
+    async function initializeAuth() {
+      const [appModule, authModule] = await Promise.all([
+        import("https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js"),
+        import("https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js")
+      ]);
+      const app = appModule.getApps().length ? appModule.getApp() : appModule.initializeApp(FIREBASE_CONFIG);
+      authSdk = authModule;
+      auth = authSdk.getAuth(app);
+      authSdk.onAuthStateChanged(auth, user => {
+        if (user) window.location.replace("index.html");
+      }, error => setStatus(`Could not verify sign-in: ${error.message}`, true));
+    }
+
+    const authReady = initializeAuth().then(() => true).catch(error => {
+      setStatus(`Could not connect to Firebase: ${error.message}`, true);
+      return false;
+    });
+
+    $("loginForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      $("loginButton").disabled = true;
+      setStatus("Signing in…");
+      try {
+        if (!await authReady) return;
+        await authSdk.signInWithEmailAndPassword(auth, $("email").value.trim(), $("password").value);
+        setStatus("Signed in. Opening tracker…");
+      } catch (error) {
+        setStatus(`Sign-in failed: ${error.message}`, true);
+      } finally {
+        $("password").value = "";
+        $("loginButton").disabled = false;
+      }
+    });
+  </script>
+</body>
+
+</html>
