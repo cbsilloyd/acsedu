@@ -393,8 +393,22 @@
 
     .account-toolbar {
       display: flex;
+      align-items: center;
       justify-content: flex-end;
+      gap: 12px;
       margin-bottom: 20px
+    }
+
+    .sync-status {
+      margin: 0 auto 0 0;
+      color: #a33a2a;
+      font-size: 13px
+    }
+
+    .form-status {
+      margin: 12px 0 0;
+      color: #a33a2a;
+      font-size: 13px
     }
 
     @media(max-width:700px) {
@@ -607,6 +621,7 @@
   <p id="authLoading" class="auth-loading" role="status">Loading tracker…</p>
   <main id="appContent" hidden>
     <div class="account-toolbar">
+      <p class="sync-status" id="syncStatus" role="status" aria-live="polite" hidden></p>
       <button class="light" type="button" id="logoutButton" hidden>Sign out</button>
     </div>
 
@@ -682,6 +697,7 @@
             <button class="light" type="button" id="clearButton">Clear Form</button>
             <button class="light" type="button" id="cancelModal">Cancel</button>
           </div>
+          <p class="form-status" id="formStatus" role="status" aria-live="polite"></p>
         </form>
       </section>
     </div>
@@ -746,7 +762,6 @@
     let editingId = null;
     let legacyResponsibleOption = null;
     let db = null, auth = null, activeUser = null, unsubscribeSchools = null;
-    let isInitialCloudSnapshot = true;
     let firebaseSdk = null;
     const $ = id => document.getElementById(id);
     const fields = ["school", "contact", "email", "phone", "location", "status", "date", "leadGenerator", "responsible", "notes"];
@@ -766,10 +781,32 @@
       }
     }
     function saveLocalSchools() { localStorage.setItem(STORAGE_KEY, JSON.stringify(schools)) }
-    function persist(deletedId = null) {
+    function setSyncStatus(message, isError = false) {
+      $("syncStatus").textContent = message;
+      $("syncStatus").hidden = !message;
+      $("syncStatus").classList.toggle("error", isError);
+    }
+    async function persist(school) {
+      const previous = schools.find(item => item.id === school.id);
+      schools = previous
+        ? schools.map(item => item.id === school.id ? school : item)
+        : [school, ...schools];
       saveLocalSchools();
       render();
-      if (db && activeUser) syncSchoolsToCloud(deletedId);
+      if (!db || !activeUser) return;
+      try {
+        await firebaseSdk.setDoc(firebaseSdk.doc(getCloudCollection(), school.id), school);
+        setSyncStatus("");
+      } catch (error) {
+        console.error("Could not save shared school changes:", error);
+        schools = previous
+          ? [previous, ...schools.filter(item => item.id !== school.id)]
+          : schools.filter(item => item.id !== school.id);
+        saveLocalSchools();
+        render();
+        setSyncStatus("Could not sync this change. Please try again.", true);
+        throw error;
+      }
     }
     async function loadFirebaseSdk() {
       if (firebaseSdk) return;
@@ -781,45 +818,78 @@
       firebaseSdk = { ...appSdk, ...authSdk, ...firestoreSdk };
     }
     function getCloudCollection() {
-      return firebaseSdk.collection(db, "users", activeUser.uid, "schools");
+      return firebaseSdk.collection(db, "schools");
     }
-    async function syncSchoolsToCloud(deletedId = null) {
-      try {
-        if (deletedId) await firebaseSdk.deleteDoc(firebaseSdk.doc(getCloudCollection(), deletedId));
-        await Promise.all(schools.map(school => firebaseSdk.setDoc(firebaseSdk.doc(getCloudCollection(), school.id), school)));
-      } catch (error) {
-        console.error("Could not sync school changes:", error);
-      }
+    async function syncSchoolsToCloud(records) {
+      await Promise.all(records.map(school =>
+        firebaseSdk.setDoc(firebaseSdk.doc(getCloudCollection(), school.id), school)
+      ));
     }
-    function subscribeToSchools(user) {
+    async function subscribeToSchools(user) {
       activeUser = user;
       db = firebaseSdk.getFirestore(firebaseSdk.getApp());
       $("authLoading").hidden = true;
       $("appContent").hidden = false;
       $("logoutButton").hidden = false;
       render();
-      isInitialCloudSnapshot = true;
+      setSyncStatus("");
       if (unsubscribeSchools) unsubscribeSchools();
-      unsubscribeSchools = firebaseSdk.onSnapshot(getCloudCollection(), async snapshot => {
-        const needsLeadGeneratorMigration = snapshot.docs.some(record => {
-          const school = record.data();
-          return !school.leadGenerator && LEAD_GENERATORS.has(school.responsible);
+      try {
+        const sharedSnapshot = await firebaseSdk.getDocs(getCloudCollection());
+        const remoteSchools = sharedSnapshot.docs.map(record =>
+          normalizeSchool({ ...record.data(), id: record.id })
+        );
+        const remoteIds = new Set(remoteSchools.map(school => school.id));
+        const sharedMigrations = sharedSnapshot.docs.flatMap(record => {
+          const data = record.data();
+          return !data.leadGenerator && LEAD_GENERATORS.has(data.responsible)
+            ? [normalizeSchool({ ...data, id: record.id })]
+            : [];
         });
-        const remoteSchools = snapshot.docs.map(record => normalizeSchool({ ...record.data(), id: record.id }));
-        if (isInitialCloudSnapshot) {
-          const remoteIds = new Set(remoteSchools.map(school => school.id));
-          const localOnlySchools = schools.filter(school => !remoteIds.has(school.id));
-          schools = [...remoteSchools, ...localOnlySchools];
-          saveLocalSchools();
-          render();
-          isInitialCloudSnapshot = false;
-          if (localOnlySchools.length || needsLeadGeneratorMigration) await syncSchoolsToCloud();
-          return;
+
+        let legacySchools = [];
+        try {
+          const legacyCollection = firebaseSdk.collection(db, "users", user.uid, "schools");
+          const legacySnapshot = await firebaseSdk.getDocs(legacyCollection);
+          legacySchools = legacySnapshot.docs.map(record =>
+            normalizeSchool({ ...record.data(), id: record.id })
+          );
+        } catch (error) {
+          console.error("Could not read this user's previous school records:", error);
+          setSyncStatus("Some previous entries could not be moved to the shared list.", true);
         }
-        schools = remoteSchools;
+
+        const legacyOnly = legacySchools.filter(school => !remoteIds.has(school.id));
+        const knownIds = new Set([...remoteIds, ...legacyOnly.map(school => school.id)]);
+        const localOnly = schools.filter(school => !knownIds.has(school.id));
+        schools = [...remoteSchools, ...legacyOnly, ...localOnly];
         saveLocalSchools();
         render();
-      }, error => console.error("Could not load school changes:", error));
+
+        const recordsToSync = new Map();
+        [...sharedMigrations, ...legacyOnly, ...localOnly].forEach(school => recordsToSync.set(school.id, school));
+        try {
+          await syncSchoolsToCloud([...recordsToSync.values()]);
+        } catch (error) {
+          console.error("Could not migrate records to the shared list:", error);
+          setSyncStatus("Some entries could not be moved to the shared list.", true);
+        }
+
+        unsubscribeSchools = firebaseSdk.onSnapshot(getCloudCollection(), snapshot => {
+          schools = snapshot.docs.map(record =>
+            normalizeSchool({ ...record.data(), id: record.id })
+          );
+          saveLocalSchools();
+          render();
+          setSyncStatus("");
+        }, error => {
+          console.error("Could not receive shared school updates:", error);
+          setSyncStatus("Live updates are unavailable. Changes may not reach other users.", true);
+        });
+      } catch (error) {
+        console.error("Could not load shared school records:", error);
+        setSyncStatus("Unable to load the shared list. Check your connection and permissions.", true);
+      }
     }
     async function initializeTracker() {
       try {
@@ -831,7 +901,10 @@
             window.location.replace("login.html");
             return;
           }
-          subscribeToSchools(user);
+          subscribeToSchools(user).catch(error => {
+            console.error("Could not start shared school updates:", error);
+            setSyncStatus("Unable to load the shared list. Check your connection and permissions.", true);
+          });
         }, error => {
           console.error("Could not verify sign-in:", error);
           $("authLoading").textContent = "Unable to verify sign-in. Please refresh the page.";
@@ -843,12 +916,20 @@
     }
     function escapeHtml(value = "") { return String(value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])) }
     function statusClass(status) { if (status === "Email Sent") return "sent"; if (status === "Pending") return "pending"; if (status === "Responded" || status === "Meeting Scheduled") return "responded"; if (status === "Follow-up Needed") return "follow"; return "closed" }
-    function visibleSchools() { const q = $("search").value.toLowerCase().trim(), s = $("filterStatus").value; return schools.filter(x => (!s || x.status === s) && (!q || [x.school, x.contact, x.location, x.email, x.phone, x.leadGenerator, x.responsible, x.notes].join(" ").toLowerCase().includes(q))) }
+    function visibleSchools() {
+      const q = $("search").value.toLowerCase().trim(), s = $("filterStatus").value;
+      return schools.filter(x => {
+        const statusMatches = !s || x.status === s;
+        const searchMatches = !q || [x.school, x.contact, x.location, x.email, x.phone, x.leadGenerator, x.responsible, x.notes].join(" ").toLowerCase().includes(q);
+        return !x.suspended && statusMatches && searchMatches;
+      });
+    }
     function render() {
-      $("totalCount").textContent = schools.length;
-      $("pendingCount").textContent = schools.filter(x => x.status === "Pending").length;
-      $("sentCount").textContent = schools.filter(x => x.status === "Email Sent").length;
-      $("respondedCount").textContent = schools.filter(x => x.status === "Responded").length;
+      const activeSchools = schools.filter(x => !x.suspended);
+      $("totalCount").textContent = activeSchools.length;
+      $("pendingCount").textContent = activeSchools.filter(x => x.status === "Pending").length;
+      $("sentCount").textContent = activeSchools.filter(x => x.status === "Email Sent").length;
+      $("respondedCount").textContent = activeSchools.filter(x => x.status === "Responded").length;
       const list = visibleSchools(); $("emptyState").style.display = list.length ? "none" : "block";
       $("schoolRows").innerHTML = list.map(x => `<tr>
     <td><div class="school">${escapeHtml(x.school)}</div><div class="sub">${escapeHtml(x.contact || "No contact person")}</div></td>
@@ -872,6 +953,7 @@
       $("schoolForm").reset();
       $("formHeading").textContent = "Add School Contact";
       $("saveButton").textContent = "Save School";
+      $("formStatus").textContent = "";
     }
     $("openModal").addEventListener("click", () => { resetForm(); openModal(); });
     $("logoutButton").addEventListener("click", async () => {
@@ -886,12 +968,24 @@
     $("cancelModal").addEventListener("click", closeModal);
     $("schoolModal").addEventListener("click", e => { if (e.target === $("schoolModal")) closeModal(); });
     document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
-    $("schoolForm").addEventListener("submit", e => {
+    $("schoolForm").addEventListener("submit", async e => {
       e.preventDefault();
       const item = Object.fromEntries(fields.map(k => [k, $(k).value.trim()]));
-      if (editingId) { schools = schools.map(x => x.id === editingId ? { ...x, ...item } : x) }
-      else { schools.unshift({ id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()), ...item, createdAt: new Date().toISOString() }) }
-      persist(); resetForm(); closeModal();
+      const existing = editingId && schools.find(x => x.id === editingId);
+      const school = existing
+        ? { ...existing, ...item }
+        : { id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()), ...item, createdAt: new Date().toISOString(), suspended: false, recordStatus: "Active" };
+      $("saveButton").disabled = true;
+      $("formStatus").textContent = "Saving…";
+      try {
+        await persist(school);
+        resetForm();
+        closeModal();
+      } catch (error) {
+        $("formStatus").textContent = "Could not save this entry. Please try again.";
+      } finally {
+        $("saveButton").disabled = false;
+      }
     });
     $("clearButton").addEventListener("click", resetForm);
     window.editSchool = id => {
@@ -908,12 +1002,26 @@
       openModal();
       $("school").focus();
     };
-    window.deleteSchool = id => { const x = schools.find(v => v.id === id); if (x && confirm(`Delete ${x.school}? This cannot be undone.`)) { schools = schools.filter(v => v.id !== id); persist(id); if (editingId === id) resetForm() } };
+    window.deleteSchool = async id => {
+      const school = schools.find(item => item.id === id);
+      if (!school) return;
+      if (!confirm(`Delete ${school.school}? It will be marked suspended and hidden from the table, but retained in the shared database.`)) return;
+      try {
+        await persist({
+          ...school,
+          suspended: true,
+          recordStatus: "Suspended",
+          suspendedAt: new Date().toISOString()
+        });
+      } catch (error) {
+        alert("Could not delete this entry. Please try again.");
+      }
+    };
     $("search").addEventListener("input", render); $("filterStatus").addEventListener("change", render);
     function csvCell(v) { return '"' + String(v ?? "").replace(/"/g, '""') + '"' }
     $("csvButton").addEventListener("click", () => {
       const headers = ["School Name", "Contact Person", "Location", "Email", "Contact Number", "Status", "Last Contact Date", "Lead Generator", "Responsible Person", "Additional Information"];
-      const rows = visibleSchools().map(x => [x.school, x.contact, x.location, x.email, x.phone, x.status, x.date, x.leadGenerator, x.responsible, x.notes]);
+      const rows = visibleSchools().map(x => [x.school, x.contact, x.location, x.email, x.phone, x.suspended ? "Suspended" : x.status, x.date, x.leadGenerator, x.responsible, x.notes]);
       const csv = "\uFEFF" + [headers, ...rows].map(r => r.map(csvCell).join(",")).join("\r\n");
       downloadBlob(csv, "school-outreach-contacts.csv", "text/csv;charset=utf-8;");
     });
@@ -931,7 +1039,7 @@
           `School: ${x.school || ""}`,
           `Contact: ${x.contact || "—"} | Email: ${x.email || "—"} | Number: ${x.phone || "—"}`,
           `Location: ${x.location || "—"}`,
-          `Status: ${x.status || "—"} | Last Contact: ${x.date || "—"}`,
+          `Status: ${x.suspended ? "Suspended" : x.status || "—"} | Last Contact: ${x.date || "—"}`,
           `Lead Generator: ${x.leadGenerator || "—"}`,
           `Responsible Person: ${x.responsible || "—"}`,
           `Additional Information: ${x.notes || "—"}`
