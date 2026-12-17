@@ -250,12 +250,174 @@
       width: 170px
     }
 
+    .view-toggle {
+      display: inline-flex;
+      padding: 4px;
+      gap: 3px;
+      border: 1px solid #e0e5f1;
+      border-radius: 11px;
+      background: #f5f7fc
+    }
+
+    .view-toggle button {
+      padding: 7px 12px;
+      border-radius: 8px;
+      background: transparent;
+      color: #62697d
+    }
+
+    .view-toggle button[aria-pressed="true"] {
+      background: var(--navy);
+      color: #fff;
+      box-shadow: 0 3px 8px #20244726
+    }
+
+    #listView[hidden],
+    #kanbanView[hidden] {
+      display: none !important
+    }
+
     .table-wrap {
       overflow-x: auto;
       border: 1px solid #e1e6f2;
       border-radius: 14px;
       background: #fff;
       box-shadow: 0 4px 16px #20244708
+    }
+
+    .kanban-view {
+      overflow-x: auto;
+      padding-bottom: 4px
+    }
+
+    .kanban-board {
+      display: grid;
+      grid-auto-columns: minmax(245px, 1fr);
+      grid-auto-flow: column;
+      align-items: start;
+      gap: 14px;
+      min-height: 250px
+    }
+
+    .kanban-column {
+      display: flex;
+      flex-direction: column;
+      max-height: 68vh;
+      min-height: 250px;
+      padding: 12px;
+      border: 1px solid #e2e7f2;
+      border-radius: 14px;
+      background: linear-gradient(160deg, #f8f9fd, #f1f3fa);
+      transition: border-color .16s ease, background .16s ease, box-shadow .16s ease
+    }
+
+    .kanban-column.drag-over {
+      border-color: var(--orange);
+      background: #fff8f2;
+      box-shadow: 0 0 0 3px #fd64021a
+    }
+
+    .kanban-column-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 0 0 12px;
+      padding: 2px 2px 10px;
+      border-bottom: 1px solid #e0e5f0;
+      color: var(--navy);
+      font-size: 13px;
+      font-weight: 750
+    }
+
+    .kanban-count {
+      display: inline-grid;
+      min-width: 25px;
+      height: 25px;
+      place-items: center;
+      padding: 0 7px;
+      border: 1px solid #dfe4f1;
+      border-radius: 20px;
+      background: #fff;
+      color: #646d87;
+      font-size: 11px
+    }
+
+    .kanban-column-body {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 150px;
+      overflow-y: auto
+    }
+
+    .kanban-card {
+      padding: 13px;
+      border: 1px solid #e0e5f0;
+      border-radius: 12px;
+      background: #fff;
+      box-shadow: 0 3px 10px #2024470c;
+      cursor: grab;
+      transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease, opacity .16s ease
+    }
+
+    .kanban-card:hover {
+      transform: translateY(-2px);
+      border-color: #cbd3e7;
+      box-shadow: 0 8px 18px #20244716
+    }
+
+    .kanban-card:active {
+      cursor: grabbing
+    }
+
+    .kanban-card.dragging {
+      opacity: .42
+    }
+
+    .kanban-card-title {
+      margin: 0 0 5px;
+      color: var(--navy);
+      font-size: 14px;
+      font-weight: 750;
+      overflow-wrap: anywhere
+    }
+
+    .kanban-card-meta {
+      display: grid;
+      gap: 4px;
+      margin-top: 10px;
+      color: #62697d;
+      font-size: 11px;
+      overflow-wrap: anywhere
+    }
+
+    .kanban-card-meta strong {
+      color: #424a66
+    }
+
+    .kanban-card-actions {
+      display: flex;
+      gap: 7px;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid #edf0f6
+    }
+
+    .kanban-card-actions button {
+      padding: 6px 9px;
+      font-size: 11px
+    }
+
+    .kanban-empty {
+      margin: 10px 0;
+      padding: 22px;
+      border: 1px dashed #d8deeb;
+      border-radius: 10px;
+      color: var(--muted);
+      font-size: 12px;
+      text-align: center
     }
 
     table {
@@ -705,6 +867,10 @@
     <section class="panel">
       <div class="toolbar">
         <h2>School Contact List</h2>
+        <div class="view-toggle" role="group" aria-label="Choose lead view">
+          <button id="listViewButton" type="button" aria-pressed="true">List view</button>
+          <button id="kanbanViewButton" type="button" aria-pressed="false">Kanban view</button>
+        </div>
         <div class="filters">
           <input id="search" type="search"
             placeholder="Search school, contact, email, lead generator, responsible person...">
@@ -724,7 +890,7 @@
         <button class="secondary" type="button" id="csvButton">Export CSV</button>
         <button class="secondary" type="button" id="pdfButton">Export PDF</button>
       </div>
-      <div class="table-wrap">
+      <div class="table-wrap" id="listView">
         <table>
           <thead>
             <tr>
@@ -742,6 +908,10 @@
         </table>
         <div class="empty" id="emptyState">No school contacts yet. Add your first school using the form above.</div>
       </div>
+      <div class="kanban-view" id="kanbanView" hidden>
+        <div class="kanban-board" id="kanbanBoard"></div>
+        <div class="kanban-empty" id="kanbanEmpty" hidden>No active leads match your filters.</div>
+      </div>
       <p class="footer-note">Entries are saved in this browser. Export a CSV backup regularly.</p>
     </section>
   </main>
@@ -758,8 +928,18 @@
       measurementId: "G-2MSL0WJZLD"
     };
     const LEAD_GENERATORS = new Set(["Mc Zelery Clasen", "Celestina Abanilla"]);
+    const OUTREACH_STATUSES = [
+      "Pending",
+      "Email Sent",
+      "Follow-up Needed",
+      "Responded",
+      "Meeting Scheduled",
+      "Not Interested",
+      "Completed"
+    ];
     let schools = loadSchools();
     let editingId = null;
+    let activeView = "list";
     let legacyResponsibleOption = null;
     let db = null, auth = null, activeUser = null, unsubscribeSchools = null;
     let firebaseSdk = null;
@@ -916,6 +1096,42 @@
     }
     function escapeHtml(value = "") { return String(value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])) }
     function statusClass(status) { if (status === "Email Sent") return "sent"; if (status === "Pending") return "pending"; if (status === "Responded" || status === "Meeting Scheduled") return "responded"; if (status === "Follow-up Needed") return "follow"; return "closed" }
+    function renderKanban(list) {
+      $("kanbanEmpty").hidden = list.length > 0;
+      $("kanbanBoard").innerHTML = OUTREACH_STATUSES.map(status => {
+        const cards = list.filter(school => school.status === status);
+        return `<section class="kanban-column" data-status="${escapeHtml(status)}">
+          <div class="kanban-column-head">
+            <span>${escapeHtml(status)}</span>
+            <span class="kanban-count">${cards.length}</span>
+          </div>
+          <div class="kanban-column-body">
+            ${cards.map(school => `<article class="kanban-card" draggable="true" data-school-id="${escapeHtml(school.id)}">
+              <h3 class="kanban-card-title">${escapeHtml(school.school)}</h3>
+              <div class="sub">${escapeHtml(school.contact || "No contact person")}</div>
+              <div class="kanban-card-meta">
+                <div><strong>Location:</strong> ${escapeHtml(school.location || "—")}</div>
+                <div><strong>Email:</strong> ${escapeHtml(school.email || "—")}</div>
+                <div><strong>Responsible:</strong> ${escapeHtml(school.responsible || "—")}</div>
+                <div><strong>Lead generator:</strong> ${escapeHtml(school.leadGenerator || "—")}</div>
+              </div>
+              <div class="kanban-card-actions">
+                <button class="light" type="button" data-school-action="edit" data-school-id="${escapeHtml(school.id)}">Edit</button>
+                <button class="danger" type="button" data-school-action="delete" data-school-id="${escapeHtml(school.id)}">Delete</button>
+              </div>
+            </article>`).join("")}
+          </div>
+        </section>`;
+      }).join("");
+    }
+    function setActiveView(view) {
+      activeView = view;
+      const listActive = view === "list";
+      $("listView").hidden = !listActive;
+      $("kanbanView").hidden = listActive;
+      $("listViewButton").setAttribute("aria-pressed", String(listActive));
+      $("kanbanViewButton").setAttribute("aria-pressed", String(!listActive));
+    }
     function visibleSchools() {
       const q = $("search").value.toLowerCase().trim(), s = $("filterStatus").value;
       return schools.filter(x => {
@@ -931,6 +1147,8 @@
       $("sentCount").textContent = activeSchools.filter(x => x.status === "Email Sent").length;
       $("respondedCount").textContent = activeSchools.filter(x => x.status === "Responded").length;
       const list = visibleSchools(); $("emptyState").style.display = list.length ? "none" : "block";
+      renderKanban(list);
+      setActiveView(activeView);
       $("schoolRows").innerHTML = list.map(x => `<tr>
     <td><div class="school">${escapeHtml(x.school)}</div><div class="sub">${escapeHtml(x.contact || "No contact person")}</div></td>
     <td>${escapeHtml(x.location || "—")}</td>
@@ -1017,7 +1235,54 @@
         alert("Could not delete this entry. Please try again.");
       }
     };
-    $("search").addEventListener("input", render); $("filterStatus").addEventListener("change", render);
+    $("listViewButton").addEventListener("click", () => setActiveView("list"));
+    $("kanbanViewButton").addEventListener("click", () => setActiveView("kanban"));
+    $("search").addEventListener("input", render);
+    $("filterStatus").addEventListener("change", render);
+
+    const kanbanBoard = $("kanbanBoard");
+    kanbanBoard.addEventListener("click", event => {
+      const button = event.target.closest("[data-school-action]");
+      if (!button) return;
+      if (button.dataset.schoolAction === "edit") window.editSchool(button.dataset.schoolId);
+      if (button.dataset.schoolAction === "delete") window.deleteSchool(button.dataset.schoolId);
+    });
+    kanbanBoard.addEventListener("dragstart", event => {
+      const card = event.target.closest(".kanban-card");
+      if (!card) return;
+      event.dataTransfer.setData("text/plain", card.dataset.schoolId);
+      event.dataTransfer.effectAllowed = "move";
+      card.classList.add("dragging");
+    });
+    kanbanBoard.addEventListener("dragend", event => {
+      const card = event.target.closest(".kanban-card");
+      if (card) card.classList.remove("dragging");
+      kanbanBoard.querySelectorAll(".kanban-column.drag-over").forEach(column => column.classList.remove("drag-over"));
+    });
+    kanbanBoard.addEventListener("dragover", event => {
+      const column = event.target.closest(".kanban-column");
+      if (!column) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+      column.classList.add("drag-over");
+    });
+    kanbanBoard.addEventListener("dragleave", event => {
+      const column = event.target.closest(".kanban-column");
+      if (column && !column.contains(event.relatedTarget)) column.classList.remove("drag-over");
+    });
+    kanbanBoard.addEventListener("drop", async event => {
+      const column = event.target.closest(".kanban-column");
+      if (!column) return;
+      event.preventDefault();
+      const school = schools.find(item => item.id === event.dataTransfer.getData("text/plain"));
+      const status = column.dataset.status;
+      if (!school || school.suspended || school.status === status) return;
+      try {
+        await persist({ ...school, status });
+      } catch (error) {
+        console.error("Could not move lead to another status:", error);
+      }
+    });
     function csvCell(v) { return '"' + String(v ?? "").replace(/"/g, '""') + '"' }
     $("csvButton").addEventListener("click", () => {
       const headers = ["School Name", "Contact Person", "Location", "Email", "Contact Number", "Status", "Last Contact Date", "Lead Generator", "Responsible Person", "Additional Information"];
