@@ -39,6 +39,29 @@
       box-shadow: 0 3px 14px #20244708
     }
 
+    .brand-logos {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 20px
+    }
+
+    .brand-logos img {
+      display: block;
+      max-width: 48%;
+      height: auto;
+      object-fit: contain
+    }
+
+    .brand-logos .clasen-logo {
+      width: 215px
+    }
+
+    .brand-logos .acs-logo {
+      width: 145px
+    }
+
     .eyebrow {
       color: var(--orange);
       text-transform: uppercase;
@@ -51,11 +74,6 @@
       margin: 5px 0;
       color: var(--navy);
       font-size: 23px
-    }
-
-    .intro {
-      margin: 0 0 22px;
-      color: var(--muted)
     }
 
     .field {
@@ -117,9 +135,12 @@
 
 <body>
   <main class="login-card">
+    <div class="brand-logos" aria-label="Clasen Business Solutions and AccountingSuite">
+      <img class="clasen-logo" src="img/clasenlogo.png" alt="Clasen Business Solutions">
+      <img class="acs-logo" src="img/acslogo.png" alt="AccountingSuite">
+    </div>
     <div class="eyebrow">Clasen Business Solutions</div>
     <h1>School Outreach Tracker</h1>
-    <p class="intro">Sign in with your Firebase account to continue.</p>
     <form id="loginForm">
       <div class="field">
         <label for="email">Email</label>
@@ -151,6 +172,13 @@
       $("loginStatus").classList.toggle("error", isError);
     }
 
+    function signInErrorMessage(error) {
+      if (["auth/invalid-credential", "auth/wrong-password", "auth/user-not-found", "auth/invalid-email"].includes(error.code)) {
+        return "Wrong email or password.";
+      }
+      return `Sign-in failed: ${error.message}`;
+    }
+
     async function initializeAuth() {
       const [appModule, authModule] = await Promise.all([
         import("https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js"),
@@ -178,7 +206,7 @@
         await authSdk.signInWithEmailAndPassword(auth, $("email").value.trim(), $("password").value);
         setStatus("Signed in. Opening tracker…");
       } catch (error) {
-        setStatus(`Sign-in failed: ${error.message}`, true);
+        setStatus(signInErrorMessage(error), true);
       } finally {
         $("password").value = "";
         $("loginButton").disabled = false;
